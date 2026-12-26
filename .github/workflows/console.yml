@@ -1,0 +1,53 @@
+name: Integration tests
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/console.yml']
+permissions:
+  contents: read
+jobs:
+  console:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test vision logic and the local MySQL review flow
+        run: |
+          set -euo pipefail
+          python -m pip install 'numpy<2' 'opencv-python-headless<4.12' pillow mysql-connector-python
+          python -m unittest -v
+          sudo systemctl start mysql
+          export SG_USER=reviewer
+          export SG_PASSWORD=$(openssl rand -hex 20)
+          echo "::add-mask::$SG_PASSWORD"
+          mysql -uroot -proot -e "CREATE DATABASE studyguard; CREATE USER 'reviewer'@'localhost' IDENTIFIED BY '$SG_PASSWORD'; GRANT SELECT, INSERT, UPDATE ON studyguard.* TO 'reviewer'@'localhost';"
+          mysql -uroot -proot studyguard <schema.sql
+          xvfb-run -a python - <<'PY'
+          import tkinter as tk
+          import numpy as np
+          from app import Console
+          root=tk.Tk()
+          ui=Console(root)
+          query=ui.query
+          hall=query('INSERT INTO halls(name) VALUES(%s)',('Test',))
+          exam=query('INSERT INTO exams(title,hall_id) VALUES(%s,%s)',('Exam',hall))
+          query('INSERT INTO students(id,name,embedding) VALUES(%s,%s,%s)',('A','Synthetic',np.zeros(512,dtype='<f4').tobytes()))
+          query('INSERT INTO assignments(exam_id,student_id) VALUES(%s,%s)',(exam,'A'))
+          ui.reload_exams()
+          ui.active=exam
+          ui.seen=set()
+          ui.process(('frame',np.zeros((200,360,3),np.uint8),{'A'},[('A','Head tilt')]))
+          root.update()
+          assert len(ui.flags.get_children())==1 and '1/1' in ui.status.get()
+          ui.flags.selection_set(ui.flags.get_children()[0])
+          ui.review('Dismissed')
+          assert query('SELECT review FROM flags')==[('Dismissed',)]
+          assert query('SELECT seen FROM assignments')[0][0] is not None
+          ui.close()
+          print('Synthetic enrollment, attendance and review passed')
+          PY
