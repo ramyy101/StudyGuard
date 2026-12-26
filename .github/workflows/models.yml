@@ -1,0 +1,61 @@
+name: Integration tests
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/models.yml']
+permissions:
+  contents: read
+jobs:
+  offline-models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      YOLO_AUTOINSTALL: 'false'
+      YOLO_OFFLINE: 'true'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install 'numpy<2' cython 'setuptools<81' wheel
+          python -m pip install --no-build-isolation insightface==0.7.3 -r requirements.txt
+      - name: Prepare local inference files in temporary storage
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir -p weights/models/buffalo_l
+          curl -fsSL --retry 2 https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip -o models.zip
+          unzip -j models.zip '*det_10g.onnx' '*1k3d68.onnx' '*w600k_r50.onnx' -d weights/models/buffalo_l
+          curl -fsSL --retry 2 https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n.pt -o weights/yolov8n.pt
+      - name: Process a generated video with local models
+        run: |
+          python - <<'PY'
+          import cv2,os,numpy as np
+          from vision import Vision
+          model=Vision(os.environ['RUNNER_TEMP']+'/weights')
+          assert {'recognition','detection','landmark_3d_68'} <= set(model.faces.models)
+          path=os.environ['RUNNER_TEMP']+'/empty.avi'
+          out=cv2.VideoWriter(path,cv2.VideoWriter_fourcc(*'MJPG'),5,(640,480))
+          for i in range(4):
+              frame=np.full((480,640,3),70,dtype=np.uint8)
+              cv2.rectangle(frame,(40+i*25,50),(170+i*25,160),(20,40,90),-1)
+              out.write(frame)
+          out.release()
+          cap=cv2.VideoCapture(path)
+          for i in range(4):
+              ok,frame=cap.read()
+              assert ok
+              assert model.scan(frame,{})==(set(),[])
+          cap.release()
+          try:
+              model.enroll(frame)
+          except ValueError:
+              print('Local models loaded, four empty frames processed and empty enrollment rejected')
+          else:
+              raise AssertionError('Empty frame accepted')
+          PY
