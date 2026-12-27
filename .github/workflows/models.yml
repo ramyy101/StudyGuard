@@ -2,7 +2,7 @@ name: Integration tests
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/models.yml']
+    paths: ['.github/workflows/models.yml', 'vision.py', 'signals.py']
 permissions:
   contents: read
 jobs:

@@ -2,7 +2,7 @@ name: Integration tests
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/console.yml']
+    paths: ['.github/workflows/console.yml', '*.py', 'requirements.txt', 'schema.sql']
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
       - name: Test vision logic and the local MySQL review flow
         run: |
           set -euo pipefail
-          python -m pip install 'numpy<2' 'opencv-python-headless<4.12' pillow mysql-connector-python
+          python -m pip install 'numpy<2' 'opencv-python-headless<4.12' pillow mysql-connector-python cryptography
           python -m unittest -v
           sudo systemctl start mysql
           export SG_USER=reviewer
@@ -27,6 +27,8 @@ jobs:
           echo "::add-mask::$SG_PASSWORD"
           mysql -uroot -proot -e "CREATE DATABASE studyguard; CREATE USER 'reviewer'@'localhost' IDENTIFIED BY '$SG_PASSWORD'; GRANT SELECT, INSERT, UPDATE ON studyguard.* TO 'reviewer'@'localhost';"
           mysql -uroot -proot studyguard <schema.sql
+          export SG_ENROLLMENT_KEY=$(openssl rand -hex 32)
+          echo "::add-mask::$SG_ENROLLMENT_KEY"
           xvfb-run -a python - <<'PY'
           import tkinter as tk
           import numpy as np
@@ -37,7 +39,16 @@ jobs:
           hall=query('INSERT INTO halls(name) VALUES(%s)',('Test',))
           exam=query('INSERT INTO exams(title,hall_id) VALUES(%s,%s)',('Exam',hall))
           query('INSERT INTO students(id,name,embedding) VALUES(%s,%s,%s)',('A','Synthetic',np.zeros(512,dtype='<f4').tobytes()))
+          from roster import Roster,connect
+          with connect(False) as db:
+              protected=Roster(db,ui.records.vault)
+              protected.migrate()
+              protected.migrate()
+              db.commit()
+          assert query('SELECT name FROM students')[0][0]=='[protected]'
+          ui.records.enroll('B','Second',np.zeros(512,dtype='<f4').tobytes())
           query('INSERT INTO assignments(exam_id,student_id) VALUES(%s,%s)',(exam,'A'))
+          assert next(ui.records.students(exam))[1]=='Synthetic'
           ui.reload_exams()
           ui.active=exam
           ui.seen=set()

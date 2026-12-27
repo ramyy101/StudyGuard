@@ -5,3 +5,4 @@ insightface==0.7.3
 ultralytics>=8.3,<9
 mysql-connector-python>=9.2,<10
 Pillow>=11.2
+cryptography>=44

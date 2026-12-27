@@ -29,4 +29,10 @@ Run `python app.py`. Register a hall, an exam, and a test student using an autho
 
 Run `python -m unittest -v` to test matching margins, timing and geometry. Use consenting volunteers in a controlled test before considering any deployment. The gaze signal estimates dark-pixel displacement around eye landmarks. Head angles, proximity, rapid motion and phone boxes are heuristics. Lighting, camera position, glasses and occlusion can produce errors. The initial thresholds are uncalibrated. Check identities and every observation manually. A missed match does not establish absence.
 
-Frames are not written to disk. Embeddings, names, attendance and observations are sensitive and are stored in the database without application-level encryption. Keep access restricted, use encrypted storage and remove test records after review. Never commit model weights, student records, images or database exports.
+Frames are not written to disk. Student IDs, attendance and observations remain readable by database operators. Restrict access and use encrypted storage.
+
+## Enrollment key and upgrades
+
+Set SG_ENROLLMENT_KEY before launching the console. For a new installation generate one random key with `python -c "import secrets; print(secrets.token_hex(32))"` on a trusted device. Save it in a secret manager separately from the database and keep a protected recovery copy. Losing the key prevents recovery. Never commit it or regenerate it at startup.
+
+Names and face vectors are encrypted together with AES-256-GCM and bound to the student ID. For an existing installation stop the console, back up the database securely and run `python roster.py --migrate` once with the intended key. Verify a test roster before retiring plaintext backups under your retention policy. The command verifies protected rows and rolls back on error. The application refuses legacy plaintext automatically. Reverting to an old build requires restoring the matching old backup.
