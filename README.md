@@ -1,4 +1,8 @@
+[![Integration tests](https://github.com/ramyy101/StudyGuard/actions/workflows/console.yml/badge.svg)](https://github.com/ramyy101/StudyGuard/actions/workflows/console.yml)
+
 # StudyGuard
+
+StudyGuard is an offline tool that helps invigilators record attendance and review activity in exam halls.
 
 Offline Tkinter desktop application for supervised exam-room attendance and review. A local MySQL roster limits face comparisons to the active exam. The console records first-seen time and candidate observations, with a review queue and counts by exam. It makes no disciplinary decisions.
 
