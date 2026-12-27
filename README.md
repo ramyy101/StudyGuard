@@ -2,6 +2,14 @@
 
 Offline Tkinter desktop application for supervised exam-room attendance and review. A local MySQL roster limits face comparisons to the active exam. The console records first-seen time and candidate observations, with a review queue and counts by exam. It makes no disciplinary decisions.
 
+## Preview
+
+Exam setup from a recorded session with identifiers masked.
+
+<img src="docs/media/Screen-0.png" width="860" alt="Screen-0">
+
+[Watch the demo](docs/media/Exam-setup.mp4) · [Hall selection](docs/media/Screen-7.7.png)
+
 ## Setup
 
 Use a dedicated workstation and Python 3.10 or 3.11 with Tk, a C++ build toolchain and a webcam. Create a virtual environment and run `python -m pip install -r requirements.txt`. Create a local MySQL 8 database called studyguard, apply schema.sql and provide SG_USER and SG_PASSWORD through the environment for a dedicated account with SELECT, INSERT and UPDATE on that database only.
