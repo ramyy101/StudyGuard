@@ -1,0 +1,6 @@
+# GitHub language statistics only. These rules do not change source files or diffs.
+
+# Python build output and bytecode caches. Include the console and vision tests.
+build/** -linguist-detectable
+dist/** -linguist-detectable
+**/__pycache__/** -linguist-detectable
